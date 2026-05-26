@@ -1,0 +1,618 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Order Kanban</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --bg:#f4f5f7;
+  --surface:#ffffff;
+  --surface2:#f8f9fa;
+  --border:#e2e5eb;
+  --border2:#d0d5de;
+  --text:#1a1d23;
+  --muted:#6b7385;
+  --hint:#9ba3b2;
+  --green:#1a9e6e;
+  --green-bg:#eef8f4;
+  --green-border:#b3e0d0;
+  --amber:#d97706;
+  --amber-bg:#fffbeb;
+  --amber-border:#fcd34d;
+  --red:#dc2626;
+  --red-bg:#fef2f2;
+  --red-border:#fca5a5;
+  --blue:#2563eb;
+  --blue-bg:#eff6ff;
+  --blue-border:#bfdbfe;
+  --radius:8px;
+  --radius-sm:5px;
+}
+@media(prefers-color-scheme:dark){
+  :root{
+    --bg:#0f1117;--surface:#181c24;--surface2:#1e232e;--border:#272d3a;--border2:#323a4a;
+    --text:#e8eaf0;--muted:#8892a4;--hint:#555f72;
+    --green:#22c98a;--green-bg:#0a2419;--green-border:#1a5c42;
+    --amber:#fbbf24;--amber-bg:#211a06;--amber-border:#78540a;
+    --red:#f87171;--red-bg:#200d0d;--red-border:#7c2d2d;
+    --blue:#60a5fa;--blue-bg:#0d1829;--blue-border:#1e3a6e;
+  }
+}
+body{font-family:'DM Sans',sans-serif;background:var(--bg);color:var(--text);font-size:14px;line-height:1.5;min-height:100vh;overflow:hidden}
+
+/* ── Layout ── */
+.app{display:flex;flex-direction:column;height:calc(100vh - 34px);height:calc(100dvh - 34px)}
+.topbar{padding:13px 20px;background:var(--surface);border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;gap:12px;flex-shrink:0}
+.topbar-title{font-size:15px;font-weight:600}
+
+/* ── Board ── */
+.board-wrap{flex:1;overflow-x:auto;overflow-y:hidden;padding:16px 20px 16px;-webkit-overflow-scrolling:touch}
+.board{display:flex;gap:10px;height:100%;align-items:flex-start;min-width:max-content}
+
+/* ── Columns ── */
+.column{
+  width:232px;flex-shrink:0;display:flex;flex-direction:column;
+  height:calc(100vh - 116px);height:calc(100dvh - 116px);
+  background:var(--surface2);border:1px solid var(--border);border-radius:var(--radius);overflow:hidden
+}
+.col-header{
+  padding:9px 11px;border-bottom:1px solid var(--border);
+  display:flex;align-items:center;justify-content:space-between;flex-shrink:0
+}
+.col-title{font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:.5px}
+.col-count{
+  font-size:11px;font-family:'DM Mono',monospace;font-weight:600;
+  min-width:20px;text-align:center;padding:1px 6px;border-radius:99px;
+  background:var(--surface);border:1px solid var(--border);color:var(--muted)
+}
+.cards{flex:1;overflow-y:auto;padding:7px;display:flex;flex-direction:column;gap:6px}
+.col-empty{padding:20px 10px;text-align:center;color:var(--hint);font-size:12px;line-height:1.6}
+
+/* ── Cards ── */
+.order-card{
+  background:var(--surface);border:1px solid var(--border);
+  border-radius:var(--radius-sm);padding:10px 11px
+}
+.order-card:hover{border-color:var(--border2);box-shadow:0 1px 4px rgba(0,0,0,.06)}
+.card-id{font-family:'DM Mono',monospace;font-size:10px;color:var(--hint);margin-bottom:3px}
+.card-customer{font-size:13px;font-weight:600;margin-bottom:6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.card-lines{display:flex;flex-direction:column;gap:2px;margin-bottom:6px}
+.card-line{font-size:11.5px;color:var(--muted);display:flex;justify-content:space-between;gap:6px;overflow:hidden}
+.card-line-name{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:500;color:var(--text)}
+.card-line-qty{font-family:'DM Mono',monospace;font-size:11px;white-space:nowrap;flex-shrink:0;color:var(--muted)}
+.card-meta{font-size:10.5px;color:var(--hint);margin-bottom:8px}
+.card-due-warn{color:var(--red)}
+.card-actions{display:flex;gap:5px;align-items:center}
+
+/* ── Buttons ── */
+.btn{display:inline-flex;align-items:center;gap:5px;padding:6px 12px;border-radius:var(--radius-sm);font-size:12.5px;font-weight:500;cursor:pointer;border:1px solid var(--border2);background:transparent;color:var(--text);font-family:inherit;transition:all .12s;white-space:nowrap}
+.btn:hover{background:var(--surface2)}
+.btn.pri{background:var(--green);color:#fff;border-color:var(--green)}
+.btn.pri:hover{opacity:.88}
+.btn.sm{padding:5px 10px;font-size:12px}
+.btn.xs{padding:3px 7px;font-size:11px}
+.btn.ghost{border-color:transparent;color:var(--muted);background:transparent;padding:4px 7px}
+.btn.ghost:hover{background:var(--surface2);color:var(--text);border-color:var(--border)}
+.btn.danger{color:var(--red);border-color:var(--red-border)}
+.btn.danger:hover{background:var(--red-bg)}
+
+/* ── Modal ── */
+.modal-bg{position:fixed;inset:0;background:rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center;z-index:999;padding:20px}
+.modal{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);max-width:500px;width:100%;max-height:88vh;overflow-y:auto}
+.modal-header{display:flex;align-items:center;justify-content:space-between;padding:15px 18px;border-bottom:1px solid var(--border);position:sticky;top:0;background:var(--surface);z-index:1}
+.modal-title{font-size:14px;font-weight:600}
+.modal-body{padding:16px 18px}
+.modal-footer{padding:12px 18px;border-top:1px solid var(--border);display:flex;gap:8px;justify-content:flex-end;position:sticky;bottom:0;background:var(--surface)}
+
+/* ── Form ── */
+.fg{display:flex;flex-direction:column;gap:4px;margin-bottom:12px}
+.flbl{font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:.4px;color:var(--muted)}
+.flbl .req{color:var(--red)}
+.fi{padding:7px 10px;border:1px solid var(--border);border-radius:var(--radius-sm);background:var(--surface2);color:var(--text);font-size:13px;font-family:inherit;outline:none;width:100%}
+.fi:focus{border-color:var(--green)}
+
+/* ── Line rows ── */
+.lines-list{display:flex;flex-direction:column;gap:6px;margin-bottom:6px}
+.line-row{display:grid;grid-template-columns:1fr 72px 70px 28px;gap:5px;align-items:center}
+.line-row .fi{min-width:0}
+
+/* ── Sync indicator ── */
+#sync-status{display:flex;align-items:center;gap:5px;font-size:11.5px;font-weight:500;padding:3px 9px;border-radius:99px;background:var(--surface2);color:var(--muted)}
+
+/* ── Mobile ── */
+@media(max-width:600px){
+  .topbar{padding:10px 14px}
+  .board-wrap{padding:10px 12px 10px}
+  .column{width:210px}
+}
+</style>
+
+<!-- Firebase SDK — same project as inventory tracker -->
+<script type="module">
+  import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js';
+  import { getFirestore, collection, doc, onSnapshot, setDoc, deleteDoc } from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js';
+  const firebaseConfig = {
+    apiKey: "AIzaSyAXV8TtNjxfqFsBcaBrDsVD_hr-BkgmpY0",
+    authDomain: "sonoran-inventory-tracker.firebaseapp.com",
+    projectId: "sonoran-inventory-tracker",
+    storageBucket: "sonoran-inventory-tracker.firebasestorage.app",
+    messagingSenderId: "164131883643",
+    appId: "1:164131883643:web:5fdbfdff46d018b089f0de"
+  };
+  const app = initializeApp(firebaseConfig);
+  const db  = getFirestore(app);
+  window.__db        = db;
+  window.__col       = collection;
+  window.__doc       = doc;
+  window.__setDoc    = setDoc;
+  window.__deleteDoc = deleteDoc;
+  window.__onSnapshot = onSnapshot;
+  window.__firebaseReady = true;
+  window.dispatchEvent(new Event('firebase-ready'));
+</script>
+</head>
+<body>
+
+<!-- ── App switcher (matches index.html) ── -->
+<div style="background:#111827;color:#fff;padding:7px 20px;display:flex;align-items:center;gap:16px;font-size:12px;font-family:'DM Sans',sans-serif;flex-shrink:0">
+  <span style="color:#6b7280;font-weight:500;letter-spacing:.3px">APPS</span>
+  <a href="index.html"              id="sw-inv"   style="color:#9ca3af;text-decoration:none;padding:3px 10px;border-radius:5px;font-weight:500;transition:all .12s">📦 Inventory</a>
+  <a href="orders.html"             id="sw-ord"   style="color:#9ca3af;text-decoration:none;padding:3px 10px;border-radius:5px;font-weight:500;transition:all .12s">📋 Orders</a>
+  <a href="maintenance_tracker.html" id="sw-maint" style="color:#9ca3af;text-decoration:none;padding:3px 10px;border-radius:5px;font-weight:500;transition:all .12s">🔧 Maintenance</a>
+</div>
+<script>
+(function(){
+  var active = document.getElementById('sw-ord');
+  if(active){active.style.background='#1f2937';active.style.color='#fff';}
+})();
+</script>
+
+<div class="app">
+  <!-- ── Top bar ── -->
+  <div class="topbar">
+    <div style="display:flex;align-items:center;gap:12px">
+      <div class="topbar-title">Order Kanban</div>
+      <span id="order-count" style="font-size:11.5px;color:var(--muted);font-family:'DM Mono',monospace"></span>
+    </div>
+    <div style="display:flex;align-items:center;gap:8px">
+      <div id="sync-status">
+        <span id="sync-dot" style="width:6px;height:6px;border-radius:50%;background:var(--muted);flex-shrink:0"></span>
+        <span id="sync-lbl">Local</span>
+      </div>
+      <button class="btn pri" onclick="openNewOrderModal()">+ New Order</button>
+    </div>
+  </div>
+
+  <!-- ── Kanban board ── -->
+  <div class="board-wrap">
+    <div class="board" id="board"></div>
+  </div>
+</div>
+
+<!-- ── Modal container ── -->
+<div id="modal-bg" class="modal-bg" style="display:none" onclick="if(event.target===this)closeModal()">
+  <div class="modal" id="modal-inner"></div>
+</div>
+
+<script>
+// =====================================================================
+// COLUMNS
+// =====================================================================
+const COLUMNS = [
+  { id:'received',   label:'Orders Received', short:'Received',   color:'var(--blue)',  bg:'var(--blue-bg)'  },
+  { id:'materials',  label:'Materials Check',  short:'Materials',  color:'var(--amber)', bg:'var(--amber-bg)' },
+  { id:'batch',      label:'Batch Made',       short:'Batch',      color:'var(--amber)', bg:'var(--amber-bg)' },
+  { id:'production', label:'In Production',    short:'Production', color:'var(--amber)', bg:'var(--amber-bg)' },
+  { id:'qc',         label:'QC Test',          short:'QC',         color:'var(--amber)', bg:'var(--amber-bg)' },
+  { id:'labeled',    label:'Labeled',          short:'Labeled',    color:'var(--green)', bg:'var(--green-bg)' },
+  { id:'ready',      label:'Ready to Ship',    short:'Ready',      color:'var(--green)', bg:'var(--green-bg)' },
+  { id:'shipped',    label:'Shipped',          short:'Shipped',    color:'var(--muted)', bg:'var(--surface2)' },
+];
+
+// =====================================================================
+// STATE
+// =====================================================================
+let orders = [];
+let _lineCount = 0;
+
+// =====================================================================
+// FIREBASE / STORAGE
+// =====================================================================
+function loadData() {
+  try {
+    const s = localStorage.getItem('cgmp_orders');
+    orders = s ? JSON.parse(s) : [];
+  } catch(e) { orders = []; }
+  renderBoard();
+
+  function initFirestore() {
+    if (!window.__db) return;
+    showSync('connecting');
+    window.__onSnapshot(
+      window.__col(window.__db, 'orders'),
+      function(snap) {
+        if (snap.empty) { showSync('idle'); return; }
+        orders = snap.docs.map(d => d.data());
+        try { localStorage.setItem('cgmp_orders', JSON.stringify(orders)); } catch(e) {}
+        renderBoard();
+        showSync('synced');
+      },
+      function(err) { console.error('Orders listener:', err); showSync('error'); }
+    );
+  }
+
+  if (window.__firebaseReady) initFirestore();
+  else {
+    window.addEventListener('firebase-ready', initFirestore);
+    setTimeout(function(){ if (!window.__firebaseReady) showSync('offline'); }, 5000);
+  }
+}
+
+function saveOrder(order) {
+  var idx = orders.findIndex(function(o){ return o.id === order.id; });
+  if (idx >= 0) orders[idx] = order; else orders.unshift(order);
+  try { localStorage.setItem('cgmp_orders', JSON.stringify(orders)); } catch(e) {}
+  if (window.__db) {
+    window.__setDoc(window.__doc(window.__col(window.__db,'orders'), order.id), order)
+      .catch(function(e){ console.error('Firestore write error:', e); });
+  }
+}
+
+function removeOrder(id) {
+  orders = orders.filter(function(o){ return o.id !== id; });
+  try { localStorage.setItem('cgmp_orders', JSON.stringify(orders)); } catch(e) {}
+  if (window.__db) {
+    window.__deleteDoc(window.__doc(window.__col(window.__db,'orders'), id))
+      .catch(function(e){ console.error('Firestore delete error:', e); });
+  }
+}
+
+// =====================================================================
+// HELPERS
+// =====================================================================
+function genId() {
+  var now = new Date();
+  var yy  = String(now.getFullYear()).slice(2);
+  var mm  = String(now.getMonth()+1).padStart(2,'0');
+  var dd  = String(now.getDate()).padStart(2,'0');
+  var rnd = Math.floor(Math.random()*900+100);
+  return 'ORD-' + yy + mm + dd + '-' + rnd;
+}
+function todayStr() { return new Date().toISOString().split('T')[0]; }
+function fmtDate(d) {
+  if (!d) return '';
+  try { return new Date(d+'T00:00:00').toLocaleDateString('en-US',{month:'short',day:'numeric'}); }
+  catch(e) { return d; }
+}
+function esc(s) {
+  if (!s && s !== 0) return '';
+  return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+function nextCol(id) {
+  var idx = COLUMNS.findIndex(function(c){ return c.id===id; });
+  return (idx >= 0 && idx < COLUMNS.length-1) ? COLUMNS[idx+1] : null;
+}
+function prevCol(id) {
+  var idx = COLUMNS.findIndex(function(c){ return c.id===id; });
+  return idx > 0 ? COLUMNS[idx-1] : null;
+}
+function isDueSoon(d) {
+  if (!d) return false;
+  var diff = Math.ceil((new Date(d) - new Date()) / 86400000);
+  return diff <= 3 && diff >= 0;
+}
+function isOverdue(d) {
+  if (!d) return false;
+  return Math.ceil((new Date(d) - new Date()) / 86400000) < 0;
+}
+function showSync(state) {
+  var dot = document.getElementById('sync-dot');
+  var lbl = document.getElementById('sync-lbl');
+  if (!dot||!lbl) return;
+  var map = {
+    connecting: ['#f59e0b','Connecting…'],
+    synced:     ['#1a9e6e','Synced'],
+    idle:       ['#6b7385','Idle'],
+    error:      ['#dc2626','Sync error'],
+    offline:    ['#6b7385','Offline'],
+  };
+  var s = map[state]||map.offline;
+  dot.style.background = s[0];
+  lbl.textContent = s[1];
+  lbl.style.color = s[0];
+}
+function updateCount() {
+  var active  = orders.filter(function(o){ return o.status !== 'shipped'; }).length;
+  var shipped = orders.filter(function(o){ return o.status === 'shipped'; }).length;
+  var el = document.getElementById('order-count');
+  if (el) el.textContent = active + ' active · ' + shipped + ' shipped';
+}
+
+// =====================================================================
+// RENDER
+// =====================================================================
+function renderBoard() {
+  var board = document.getElementById('board');
+  if (!board) return;
+  updateCount();
+  board.innerHTML = COLUMNS.map(function(col) {
+    var colOrders = orders
+      .filter(function(o){ return o.status === col.id; })
+      .sort(function(a,b){ return (a.created||'').localeCompare(b.created||''); });
+    return '<div class="column">' +
+      '<div class="col-header">' +
+        '<div class="col-title" style="color:' + col.color + '">' + esc(col.label) + '</div>' +
+        '<span class="col-count">' + colOrders.length + '</span>' +
+      '</div>' +
+      '<div class="cards">' +
+        (colOrders.length === 0
+          ? '<div class="col-empty">No orders</div>'
+          : colOrders.map(renderCard).join('')) +
+      '</div>' +
+    '</div>';
+  }).join('');
+}
+
+function renderCard(o) {
+  var next = nextCol(o.status);
+  var prev = prevCol(o.status);
+  var overdue  = isOverdue(o.dueDate);
+  var dueSoon  = isDueSoon(o.dueDate);
+  var dueCls   = overdue ? ' card-due-warn' : dueSoon ? ' card-due-warn' : '';
+  var dueLabel = o.dueDate
+    ? ('Due ' + fmtDate(o.dueDate) + (overdue ? ' ⚠' : dueSoon ? ' !' : ''))
+    : '';
+  var metaLine = [fmtDate(o.created) ? ('Received ' + fmtDate(o.created)) : '', dueLabel].filter(Boolean).join(' · ');
+  var linesHtml = (o.lines||[]).map(function(l){
+    return '<div class="card-line">' +
+      '<span class="card-line-name">' + esc(l.product) + '</span>' +
+      '<span class="card-line-qty">' + esc(l.qty) + (l.unit ? ' '+esc(l.unit) : '') + '</span>' +
+    '</div>';
+  }).join('');
+
+  return '<div class="order-card" id="card-' + o.id + '">' +
+    '<div class="card-id">' + esc(o.id) + '</div>' +
+    '<div class="card-customer">' + esc(o.customer) + '</div>' +
+    '<div class="card-lines">' + linesHtml + '</div>' +
+    (metaLine ? '<div class="card-meta' + dueCls + '">' + esc(metaLine) + '</div>' : '') +
+    '<div class="card-actions">' +
+      (next ? '<button class="btn sm pri" style="flex:1" onclick="advanceOrder(\'' + o.id + '\')">→ ' + esc(next.short) + '</button>' : '<span style="flex:1"></span>') +
+      '<button class="btn ghost" onclick="openEditModal(\'' + o.id + '\')" title="Edit order" style="font-size:13px">✎</button>' +
+      (prev ? '<button class="btn ghost" onclick="backOrder(\'' + o.id + '\')" title="Move back" style="font-size:13px">←</button>' : '') +
+    '</div>' +
+  '</div>';
+}
+
+// =====================================================================
+// CARD ACTIONS
+// =====================================================================
+function advanceOrder(id) {
+  var o = orders.find(function(x){ return x.id===id; });
+  if (!o) return;
+  var next = nextCol(o.status);
+  if (!next) return;
+  var from = o.status;
+  o.status = next.id;
+  o.history = o.history||[];
+  o.history.push({ from:from, to:next.id, date:new Date().toISOString() });
+  saveOrder(o);
+  renderBoard();
+}
+
+function backOrder(id) {
+  var o = orders.find(function(x){ return x.id===id; });
+  if (!o) return;
+  var prev = prevCol(o.status);
+  if (!prev) return;
+  var from = o.status;
+  o.status = prev.id;
+  o.history = o.history||[];
+  o.history.push({ from:from, to:prev.id, date:new Date().toISOString(), back:true });
+  saveOrder(o);
+  renderBoard();
+}
+
+// =====================================================================
+// NEW ORDER MODAL
+// =====================================================================
+function openNewOrderModal() {
+  _lineCount = 0;
+  document.getElementById('modal-inner').innerHTML =
+    '<div class="modal-header">' +
+      '<div class="modal-title">New Customer Order</div>' +
+      '<button class="btn ghost" onclick="closeModal()" style="font-size:14px;padding:3px 8px">✕</button>' +
+    '</div>' +
+    '<div class="modal-body">' +
+      '<div class="fg">' +
+        '<label class="flbl">Customer name <span class="req">*</span></label>' +
+        '<input class="fi" id="n-customer" placeholder="e.g. Acme Health Co.">' +
+      '</div>' +
+      '<div class="fg">' +
+        '<label class="flbl">Due date <small style="font-weight:400;text-transform:none;letter-spacing:0">(optional)</small></label>' +
+        '<input class="fi" id="n-due" type="date">' +
+      '</div>' +
+      '<div class="fg">' +
+        '<label class="flbl">Product lines <span class="req">*</span></label>' +
+        '<div style="display:grid;grid-template-columns:1fr 72px 70px 28px;gap:5px;margin-bottom:4px">' +
+          '<div style="font-size:10px;font-weight:600;text-transform:uppercase;letter-spacing:.4px;color:var(--hint)">Product</div>' +
+          '<div style="font-size:10px;font-weight:600;text-transform:uppercase;letter-spacing:.4px;color:var(--hint)">Qty</div>' +
+          '<div style="font-size:10px;font-weight:600;text-transform:uppercase;letter-spacing:.4px;color:var(--hint)">Unit</div>' +
+          '<div></div>' +
+        '</div>' +
+        '<div id="lines-list" class="lines-list"></div>' +
+        '<button class="btn xs" onclick="addLine()" style="align-self:flex-start;margin-top:4px">+ Add line</button>' +
+      '</div>' +
+      '<div class="fg" style="margin-bottom:0">' +
+        '<label class="flbl">Notes <small style="font-weight:400;text-transform:none;letter-spacing:0">(optional)</small></label>' +
+        '<input class="fi" id="n-notes" placeholder="PO#, special instructions…">' +
+      '</div>' +
+    '</div>' +
+    '<div class="modal-footer">' +
+      '<button class="btn" onclick="closeModal()">Cancel</button>' +
+      '<button class="btn pri" onclick="submitNewOrder()">Create order</button>' +
+    '</div>';
+  document.getElementById('modal-bg').style.display = 'flex';
+  addLine();
+  setTimeout(function(){ document.getElementById('n-customer').focus(); }, 50);
+}
+
+function addLine() {
+  _lineCount++;
+  var id = 'line-' + _lineCount;
+  var div = document.createElement('div');
+  div.className = 'line-row';
+  div.id = id;
+  div.innerHTML =
+    '<input class="fi" placeholder="Product name" data-field="product">' +
+    '<input class="fi" type="number" min="1" placeholder="0" data-field="qty" style="text-align:right">' +
+    '<input class="fi" placeholder="unit" data-field="unit">' +
+    '<button class="btn ghost" onclick="removeLine(\'' + id + '\')" style="font-size:12px;padding:4px 7px">✕</button>';
+  document.getElementById('lines-list').appendChild(div);
+  div.querySelector('[data-field="product"]').focus();
+}
+
+function removeLine(id) {
+  var rows = document.querySelectorAll('.line-row');
+  if (rows.length <= 1) return;
+  var el = document.getElementById(id);
+  if (el) el.remove();
+}
+
+function getLines() {
+  var lines = [];
+  document.querySelectorAll('.line-row').forEach(function(row) {
+    var product = row.querySelector('[data-field="product"]').value.trim();
+    var qty     = row.querySelector('[data-field="qty"]').value.trim();
+    var unit    = row.querySelector('[data-field="unit"]').value.trim();
+    if (product) lines.push({ product:product, qty:qty||'', unit:unit });
+  });
+  return lines;
+}
+
+function submitNewOrder() {
+  var customer = document.getElementById('n-customer').value.trim();
+  var dueDate  = document.getElementById('n-due').value;
+  var notes    = document.getElementById('n-notes').value.trim();
+  var lines    = getLines();
+  if (!customer) { alert('Customer name is required.'); document.getElementById('n-customer').focus(); return; }
+  if (lines.length === 0) { alert('Add at least one product line.'); return; }
+  var order = {
+    id:       genId(),
+    customer: customer,
+    lines:    lines,
+    dueDate:  dueDate||'',
+    notes:    notes,
+    status:   'received',
+    created:  todayStr(),
+    history:  [{ from:null, to:'received', date:new Date().toISOString() }],
+  };
+  saveOrder(order);
+  renderBoard();
+  closeModal();
+}
+
+// =====================================================================
+// EDIT MODAL
+// =====================================================================
+function openEditModal(id) {
+  var o = orders.find(function(x){ return x.id===id; });
+  if (!o) return;
+  _lineCount = 0;
+  var linesHtml = (o.lines||[]).map(function(l){
+    var lid = 'eline-' + (++_lineCount);
+    return '<div class="line-row" id="' + lid + '">' +
+      '<input class="fi" placeholder="Product name" data-field="product" value="' + esc(l.product||'') + '">' +
+      '<input class="fi" type="number" min="1" placeholder="0" data-field="qty" value="' + esc(l.qty||'') + '" style="text-align:right">' +
+      '<input class="fi" placeholder="unit" data-field="unit" value="' + esc(l.unit||'') + '">' +
+      '<button class="btn ghost" onclick="removeLine(\'' + lid + '\')" style="font-size:12px;padding:4px 7px">✕</button>' +
+    '</div>';
+  }).join('');
+
+  var statusOpts = COLUMNS.map(function(c){
+    return '<option value="' + c.id + '"' + (c.id===o.status?' selected':'') + '>' + c.label + '</option>';
+  }).join('');
+
+  document.getElementById('modal-inner').innerHTML =
+    '<div class="modal-header">' +
+      '<div class="modal-title">Edit Order — <span style="font-family:\'DM Mono\',monospace;font-size:12px;color:var(--muted)">' + esc(o.id) + '</span></div>' +
+      '<button class="btn ghost" onclick="closeModal()" style="font-size:14px;padding:3px 8px">✕</button>' +
+    '</div>' +
+    '<div class="modal-body">' +
+      '<div class="fg">' +
+        '<label class="flbl">Customer name <span class="req">*</span></label>' +
+        '<input class="fi" id="e-customer" value="' + esc(o.customer) + '">' +
+      '</div>' +
+      '<div class="fg">' +
+        '<label class="flbl">Due date</label>' +
+        '<input class="fi" id="e-due" type="date" value="' + (o.dueDate||'') + '">' +
+      '</div>' +
+      '<div class="fg">' +
+        '<label class="flbl">Product lines</label>' +
+        '<div style="display:grid;grid-template-columns:1fr 72px 70px 28px;gap:5px;margin-bottom:4px">' +
+          '<div style="font-size:10px;font-weight:600;text-transform:uppercase;letter-spacing:.4px;color:var(--hint)">Product</div>' +
+          '<div style="font-size:10px;font-weight:600;text-transform:uppercase;letter-spacing:.4px;color:var(--hint)">Qty</div>' +
+          '<div style="font-size:10px;font-weight:600;text-transform:uppercase;letter-spacing:.4px;color:var(--hint)">Unit</div>' +
+          '<div></div>' +
+        '</div>' +
+        '<div id="lines-list" class="lines-list">' + linesHtml + '</div>' +
+        '<button class="btn xs" onclick="addLine()" style="align-self:flex-start;margin-top:4px">+ Add line</button>' +
+      '</div>' +
+      '<div class="fg">' +
+        '<label class="flbl">Stage</label>' +
+        '<select class="fi" id="e-status">' + statusOpts + '</select>' +
+      '</div>' +
+      '<div class="fg" style="margin-bottom:0">' +
+        '<label class="flbl">Notes</label>' +
+        '<input class="fi" id="e-notes" value="' + esc(o.notes||'') + '">' +
+      '</div>' +
+    '</div>' +
+    '<div class="modal-footer">' +
+      '<button class="btn danger" onclick="confirmDelete(\'' + id + '\')" style="margin-right:auto">Delete order</button>' +
+      '<button class="btn" onclick="closeModal()">Cancel</button>' +
+      '<button class="btn pri" onclick="saveEdit(\'' + id + '\')">Save changes</button>' +
+    '</div>';
+  document.getElementById('modal-bg').style.display = 'flex';
+}
+
+function saveEdit(id) {
+  var o = orders.find(function(x){ return x.id===id; });
+  if (!o) return;
+  o.customer = document.getElementById('e-customer').value.trim() || o.customer;
+  o.dueDate  = document.getElementById('e-due').value || '';
+  o.notes    = document.getElementById('e-notes').value.trim();
+  o.lines    = getLines();
+  var newStatus = document.getElementById('e-status').value;
+  if (newStatus && newStatus !== o.status) {
+    o.history = o.history||[];
+    o.history.push({ from:o.status, to:newStatus, date:new Date().toISOString(), manual:true });
+    o.status = newStatus;
+  }
+  saveOrder(o);
+  renderBoard();
+  closeModal();
+}
+
+function confirmDelete(id) {
+  var o = orders.find(function(x){ return x.id===id; });
+  if (!o) return;
+  if (!confirm('Delete order ' + o.id + ' for ' + o.customer + '? This cannot be undone.')) return;
+  removeOrder(id);
+  renderBoard();
+  closeModal();
+}
+
+function closeModal() {
+  document.getElementById('modal-bg').style.display = 'none';
+  _lineCount = 0;
+}
+
+// =====================================================================
+// BOOT
+// =====================================================================
+window.addEventListener('DOMContentLoaded', loadData);
+</script>
+</body>
+</html>
